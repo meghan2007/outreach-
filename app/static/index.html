@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recruiter Outreach Dashboard</title>
+  <style>
+    :root { font-family: Inter, Arial, sans-serif; color: #172033; background: #f4f6fb; }
+    body { margin: 0; }
+    header { background: #15284b; color: white; padding: 24px max(20px, calc((100% - 1100px)/2)); }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 18px 40px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 14px; }
+    .card, form, .post { background: white; border: 1px solid #e3e8f1; border-radius: 12px; padding: 18px; }
+    .number { font-size: 28px; font-weight: 700; margin-top: 8px; }
+    form { margin: 18px 0; display: grid; gap: 10px; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #ccd4e2; border-radius: 7px; font: inherit; }
+    textarea { min-height: 100px; }
+    button { background: #2459c4; color: white; border: 0; border-radius: 7px; padding: 11px 16px; cursor: pointer; }
+    button.secondary { background: #e9eef8; color: #17315f; }
+    .muted { color: #65718a; font-size: 13px; }
+    .post { margin: 12px 0; }
+    .tag { display: inline-block; background: #edf2ff; color: #244a9b; padding: 4px 8px; border-radius: 20px; margin: 4px 4px 0 0; font-size: 12px; }
+    a { color: #2459c4; overflow-wrap: anywhere; }
+    .status { margin-left: 8px; color: #18794e; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Recruiter Outreach Dashboard</h1>
+  <div>US-based Java Developer posts · Last 24 hours · Review before outreach</div>
+</header>
+<main>
+  <section class="grid">
+    <div class="card"><div class="muted">Saved posts</div><div class="number" id="total">0</div></div>
+    <div class="card"><div class="muted">Matching posts</div><div class="number" id="matching">0</div></div>
+    <div class="card"><div class="muted">Posts with email</div><div class="number" id="emails">0</div></div>
+  </section>
+
+  <h2>Add a post</h2>
+  <p class="muted">Paste a post you are permitted to use. This starter does not sign in to LinkedIn or collect posts automatically.</p>
+  <form id="postForm">
+    <label>Post URL<input name="post_url" type="url" placeholder="https://www.linkedin.com/posts/..." required></label>
+    <label>Post text<textarea name="post_text" minlength="10" required placeholder="Paste the public post text here..."></textarea></label>
+    <label>Posted date/time (ISO 8601)<input name="posted_at" type="datetime-local" required></label>
+    <label>Country<input name="country" value="US"></label>
+    <label>Recruiter name<input name="recruiter_name" placeholder="Optional"></label>
+    <label>Company<input name="company" placeholder="Optional"></label>
+    <label>Recruiter email<input name="recruiter_email" type="email" placeholder="Optional; can be detected from pasted text"></label>
+    <button type="submit">Save post</button><span class="status" id="formStatus"></span>
+  </form>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <h2>Matching posts</h2>
+    <button class="secondary" onclick="loadData()">Refresh results</button>
+  </div>
+  <div id="posts"></div>
+</main>
+<script>
+async function loadData() {
+  const [s, p] = await Promise.all([
+    fetch('/api/stats').then(r => r.json()),
+    fetch('/api/posts?last_24_hours=true&us_only=true').then(r => r.json())
+  ]);
+  document.getElementById('total').textContent = s.total_saved_posts;
+  document.getElementById('matching').textContent = s.posts_matching_filters;
+  document.getElementById('emails').textContent = s.posts_with_email;
+  const host = document.getElementById('posts');
+  host.innerHTML = '';
+  if (!p.items.length) {
+    host.textContent = 'No matching posts yet. Add a post above to test the filters.';
+    return;
+  }
+  p.items.forEach(item => {
+    const el = document.createElement('article');
+    el.className = 'post';
+    const title = document.createElement('strong');
+    title.textContent = `${item.recruiter_name || 'Recruiter not specified'} · ${item.company || 'Company not specified'}`;
+    const desc = document.createElement('p');
+    desc.textContent = item.post_text;
+    const link = document.createElement('a');
+    link.href = item.post_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = 'Open original post';
+    const meta = document.createElement('p');
+    meta.className = 'muted';
+    meta.textContent = `Posted: ${new Date(item.posted_at).toLocaleString()} · Email: ${item.recruiter_email || 'Not found'}`;
+    el.append(title, meta, desc, link);
+    item.matched_keywords.forEach(k => {
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = k; el.append(tag);
+    });
+    host.append(el);
+  });
+}
+document.getElementById('postForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const date = new Date(f.get('posted_at'));
+  const payload = Object.fromEntries(f.entries());
+  payload.posted_at = date.toISOString();
+  const res = await fetch('/api/posts', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+  });
+  const data = await res.json();
+  const status = document.getElementById('formStatus');
+  status.textContent = res.ok ? `Saved. Detected email: ${data.detected_email || 'none'}` : (data.detail || 'Could not save post');
+  if (res.ok) { e.target.reset(); e.target.country.value = 'US'; loadData(); }
+});
+loadData();
+</script>
+</body>
+</html>
