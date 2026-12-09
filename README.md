@@ -1,64 +1,46 @@
-# Recruiter Outreach Automation – Starter
+# RecruiterConnect — Recruiter Outreach Automation
 
-A local FastAPI + SQLite starter for saving permitted LinkedIn post references,
-filtering posts by keywords, US location and the last 24 hours, and organizing
-public recruiter contact details.
+A FastAPI + Supabase dashboard for filtering US C2C/W2 recruiter posts, customizing candidate resumes with AI (or local dry-run), previewing/sending Gmail outreach with attachments, tracking IMAP replies, dispatching follow-ups, and generating analytics reports.
 
 ## Requirements
-- Python 3.10+
-- Windows, macOS or Linux
+- Python 3.10+ (Windows `venv314` is included in this workspace; Windows + Microsoft Word required for DOCX → PDF COM export)
+- Supabase project (`SUPABASE_URL`, `SUPABASE_SECRET_KEY` in `.env`)
+- Optional for live AI & Gmail sending:
+  - `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`
+  - `GMAIL_EMAIL` and `GMAIL_APP_PASSWORD`
+  - Run [supabase_schema.sql](supabase_schema.sql) in Supabase to store outreach history in Postgres (otherwise it falls back automatically to `email_sent_history.csv`).
 
-## Windows setup (PowerShell or Git Bash)
+## Setup & Run (Windows PowerShell)
 
-```bash
-cd recruiter_outreach_starter
-python -m venv venv
-```
-
-Activate the environment:
-
-PowerShell:
 ```powershell
+cd recruiter_outreach_starter
+.\venv314\Scripts\Activate.ps1
+uvicorn app.main:app --reload
+```
+
+If creating a fresh environment:
+```powershell
+python -m venv venv
 .\venv\Scripts\Activate.ps1
-```
-
-Git Bash:
-```bash
-source venv/Scripts/activate
-```
-
-Install and run:
-```bash
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
 Open:
-- Dashboard: http://127.0.0.1:8000
-- API documentation: http://127.0.0.1:8000/docs
-- Health check: http://127.0.0.1:8000/api/health
+- **Dashboard:** http://127.0.0.1:8000
+- **API Docs (Swagger):** http://127.0.0.1:8000/docs
+- **Analytics Report:** http://127.0.0.1:8000/api/analytics/report
+- **Health Check:** http://127.0.0.1:8000/api/health
 
-## How to test
-1. Open the dashboard.
-2. Paste a public post URL and its text that you are permitted to use.
-3. Set the post date/time. The browser converts it to UTC.
-4. Enter `US` as country.
-5. Save the post and check Matching posts.
+## Key Features
+- **Strict Post Filtering (`app/filters.py`):** Matches target role & contract keywords, enforces US location while rejecting non-US hubs, blocks bench-sales/hotlist spam, flags domain mismatches, and auto-extracts recruiter emails.
+- **Candidate Profiles (`app/client_config.py`):** Manage candidate roles, work authorization, and linked resume templates via the **Candidates** tab or `/api/candidates`.
+- **Resume Customizer (`app/resume_customizer.py`):** Parses `.docx`/`.pdf` templates in `clients/`, tailors Summary/Experience/Skills via Gemini → Groq → OpenRouter (or `dry_run=true` locally), and exports `.docx` + `.pdf` to `scratch/`.
+- **Outreach, Reply Sync & Follow-ups (`app/gmail_sender.py`, `app/imap_reply_detector.py`, `app/followup_sender.py`):** Supports **Safe Test Mode** (`test_mode=true`) email previews, duplicate-contact guards, Gmail SMTP dispatch, IMAP reply detection, and 7+ day follow-ups.
+- **Analytics (`app/analytics.py`):** Live dashboard counters and a standalone dark-themed HTML report (`/api/analytics/report`).
 
-The filter currently matches any of these phrases:
-`Java Developer`, `C2C`, `Bench`, `Sales`, `W2`, `Full-Time`, `Full Time`, `Hotlist`.
+## Running Tests
 
-A post is shown only if it has a matching keyword, is within the last 24 hours,
-and is identified as US-based.
-
-## Important limitations
-- No LinkedIn username/password login automation or scraping is included.
-- LinkedIn post discovery must use an authorized integration or user-provided
-  post links/text. Do not bypass platform controls or access private data.
-- Email addresses are detected only from the text you provide. Verify the
-  address and recruiter identity before contacting anyone.
-- Email sending is not implemented. The next phase can add a team-approved
-  template and a reviewable draft workflow through an authorized mail provider.
-- This is a learning starter, not a production deployment. Add authentication,
-  rate limiting, stronger validation, migrations, logging and secure secrets
-  management before hosting it publicly.
+```powershell
+.\venv314\Scripts\python.exe -m unittest discover -s tests -v
+```
