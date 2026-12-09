@@ -1,0 +1,161 @@
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app import main
+from app.analytics import compute_outreach_analytics, render_dark_analytics_html
+from app.filters import detect_email, evaluate_post
+from app.outreach_history import record_outreach_event
+
+
+class RecruiterConnectTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.client = TestClient(main.app)
+
+    def test_health_and_templates(self) -> None:
+        health = self.client.get("/api/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json()["status"], "ok")
+
+        templates = self.client.get("/api/resumes/templates")
+        self.assertEqual(templates.status_code, 200)
+        names = [item["filename"] for item in templates.json()["items"]]
+        self.assertIn("sample_java_resume.docx", names)
+
+    def test_filter_rules(self) -> None:
+        good = evaluate_post(
+            "US",
+            "Senior Java Developer C2C in Dallas, TX. Spring Boot & Kafka. Email hr@acme.com",
+            strict_filter=True,
+        )
+        self.assertTrue(good["passed"])
+        self.assertEqual(good["detected_email"], "hr@acme.com")
+
+        spam = evaluate_post(
+            "US",
+            "Available consultants on my bench for Java roles hotlist",
+            strict_filter=True,
+        )
+        self.assertFalse(spam["passed"])
+        self.assertTrue(spam["is_bench_spam"])
+
+        non_us = evaluate_post(
+            "US",
+            "Java Developer C2C opportunity in Hyderabad, India",
+            strict_filter=True,
+        )
+        self.assertFalse(non_us["passed"])
+        self.assertFalse(non_us["is_us"])
+
+        self.assertEqual(detect_email("Contact mailto:recruiter@firm.io today"), "recruiter@firm.io")
+
+    def test_evaluate_endpoint_and_candidate_crud(self) -> None:
+        resp = self.client.post(
+            "/api/posts/evaluate",
+            json={"country": "US", "post_text": "Java Developer C2C in Austin TX", "strict_filter": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["passed"])
+
+        cid = "unit_test_candidate"
+        try:
+            create_resp = self.client.post(
+                "/api/candidates",
+                json={
+                    "candidate_id": cid,
+                    "name": "Test Candidate",
+                    "email": "test@example.com",
+                    "roles": {"primary_role": "Java Developer", "search_roles": ["Java Developer"]},
+                },
+            )
+            self.assertEqual(create_resp.status_code, 200)
+            get_resp = self.client.get(f"/api/candidates/{cid}")
+            self.assertEqual(get_resp.status_code, 200)
+            self.assertEqual(get_resp.json()["name"], "Test Candidate")
+        finally:
+            self.client.delete(f"/api/candidates/{cid}")
+
+    def test_resume_dry_run_and_download(self) -> None:
+        resp = self.client.post(
+            "/api/resumes/customize",
+            json={
+                "candidate_id": "arjun_java_c2c",
+                "template_path": "clients/sample_java_resume.docx",
+                "job_description": "Looking for Senior Java Developer with Spring Boot, Kafka, AWS, Docker, Kubernetes.",
+                "dry_run": True,
+                "compile_pdf": False,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["provider"], "dry_run")
+        self.assertGreaterEqual(data["paragraphs_updated"], 1)
+
+        dl = self.client.get(data["docx_download_url"])
+        self.assertEqual(dl.status_code, 200)
+        Path(data["docx_path"]).unlink(missing_ok=True)
+
+    def test_outreach_preview_with_attachment(self) -> None:
+        preview = self.client.post(
+            "/api/email-preview",
+            json={
+                "email": "hr@acme.com",
+                "recruiter_name": "Sarah",
+                "role": "Senior Java Developer",
+                "job_description": "Need Java, Spring Boot, and AWS microservices experience.",
+                "candidate_id": "arjun_java_c2c",
+            },
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn("Spring Boot", preview.json()["body"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "history.csv"
+            with patch("app.outreach_history.CSV_HISTORY_PATH", csv_path):
+                send_resp = self.client.post(
+                    "/api/outreach/send",
+                    json={
+                        "recruiter_email": "hr@acme.com",
+                        "recruiter_name": "Sarah",
+                        "job_description": "Java Developer C2C with Kafka and AWS",
+                        "candidate_id": "arjun_java_c2c",
+                        "attachment_path": "clients/sample_java_resume.docx",
+                        "test_mode": True,
+                    },
+                )
+        self.assertEqual(send_resp.status_code, 200)
+        self.assertEqual(send_resp.json()["status"], "test_preview")
+        self.assertTrue(send_resp.json()["attached_filename"].endswith(".docx"))
+
+    def test_analytics_csv_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "history.csv"
+            with patch("app.outreach_history.CSV_HISTORY_PATH", csv_path):
+                record_outreach_event(
+                    {
+                        "recruiter_email": "lead@staffing.com",
+                        "candidate": "Arjun Mehta",
+                        "role": "Java Developer",
+                        "email_sent_status": "sent",
+                        "replied": 1,
+                    },
+                    db=None,
+                )
+                summary = compute_outreach_analytics(10, 4, 3, db=None)
+                html_doc = render_dark_analytics_html(summary)
+
+        self.assertEqual(summary["emails_sent"], 1)
+        self.assertEqual(summary["replies_received"], 1)
+        self.assertEqual(summary["reply_rate_pct"], 100.0)
+        self.assertIn("Arjun Mehta", html_doc)
+
+
+if __name__ == "__main__":
+    unittest.main()

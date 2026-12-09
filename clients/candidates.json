@@ -1,0 +1,32 @@
+{
+  "arjun_java_c2c": {
+    "name": "Arjun Mehta",
+    "email": "arjun.mehta.dev@example.com",
+    "phone": "(555) 234-5678",
+    "linkedin": "https://www.linkedin.com/in/arjun-mehta-java",
+    "location": "Dallas, TX",
+    "relocation": "Yes",
+    "work_auth": "USC",
+    "availability": "Immediate",
+    "experience": "8+ Years",
+    "resume_candidates": [
+      "clients/sample_java_resume.docx"
+    ],
+    "roles": {
+      "primary_role": "Java Developer",
+      "search_roles": [
+        "Java Developer",
+        "Senior Java Developer",
+        "Java Backend Developer",
+        "Java Full Stack Developer",
+        "Spring Boot Developer"
+      ],
+      "exclusion_keywords": [
+        "hotlist",
+        "available consultants",
+        "on my bench",
+        "marketing my consultant"
+      ]
+    }
+  }
+}

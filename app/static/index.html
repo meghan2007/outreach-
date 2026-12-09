@@ -5,106 +5,634 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Recruiter Outreach Dashboard</title>
   <style>
-    :root { font-family: Inter, Arial, sans-serif; color: #172033; background: #f4f6fb; }
-    body { margin: 0; }
-    header { background: #15284b; color: white; padding: 24px max(20px, calc((100% - 1100px)/2)); }
-    main { max-width: 1100px; margin: 24px auto; padding: 0 18px 40px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 14px; }
-    .card, form, .post { background: white; border: 1px solid #e3e8f1; border-radius: 12px; padding: 18px; }
-    .number { font-size: 28px; font-weight: 700; margin-top: 8px; }
-    form { margin: 18px 0; display: grid; gap: 10px; }
-    input, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #ccd4e2; border-radius: 7px; font: inherit; }
-    textarea { min-height: 100px; }
-    button { background: #2459c4; color: white; border: 0; border-radius: 7px; padding: 11px 16px; cursor: pointer; }
-    button.secondary { background: #e9eef8; color: #17315f; }
-    .muted { color: #65718a; font-size: 13px; }
+    :root {
+      color-scheme: dark;
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      --bg: #0b1120;
+      --surface: #111c33;
+      --surface-alt: #16223d;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --primary: #2563eb;
+      --success: #34d399;
+      --warn: #fbbf24;
+    }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: linear-gradient(135deg, #0f172a, #172554);
+      border-bottom: 1px solid var(--border);
+      padding: 22px max(20px, calc((100% - 1180px)/2));
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { margin: 0 0 4px; font-size: 24px; }
+    .header-links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-link {
+      color: var(--text); text-decoration: none; font-size: 13px;
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+    }
+    main { max-width: 1180px; margin: 24px auto; padding: 0 18px 48px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .card, .panel, .post {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .panel { margin: 18px 0; }
+    .number { font-size: 26px; font-weight: 700; margin-top: 6px; color: var(--accent); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      justify-content: space-between; margin: 18px 0;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    label { font-size: 13px; color: var(--muted); display: grid; gap: 5px; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
+    input, textarea, select {
+      width: 100%; box-sizing: border-box; padding: 9px 11px;
+      border: 1px solid var(--border); border-radius: 8px; font: inherit;
+      background: #0f172a; color: var(--text);
+    }
+    select { width: auto; min-width: 190px; }
+    textarea { min-height: 92px; }
+    form.stack { display: grid; gap: 10px; }
+    .row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    button {
+      background: var(--primary); color: white; border: 0;
+      border-radius: 8px; padding: 9px 14px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    button.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn.active { background: var(--primary); border-color: var(--primary); }
+    .hidden { display: none; }
     .post { margin: 12px 0; }
-    .tag { display: inline-block; background: #edf2ff; color: #244a9b; padding: 4px 8px; border-radius: 20px; margin: 4px 4px 0 0; font-size: 12px; }
-    a { color: #2459c4; overflow-wrap: anywhere; }
-    .status { margin-left: 8px; color: #18794e; }
+    .post-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .tag {
+      display: inline-block; background: #1e293b; color: var(--accent);
+      padding: 3px 9px; border-radius: 999px; margin: 4px 6px 0 0; font-size: 12px;
+    }
+    a { color: var(--accent); overflow-wrap: anywhere; }
+    .status { color: var(--success); font-size: 13px; }
+    .status.error { color: #f87171; }
+    .badge {
+      display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: #1e293b; color: var(--muted); margin-left: 6px;
+    }
+    pre.output {
+      background: #090e1a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-size: 12px; white-space: pre-wrap;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
   </style>
 </head>
 <body>
 <header>
-  <h1>Recruiter Outreach Dashboard</h1>
-  <div>US-based Java Developer posts · Last 24 hours · Review before outreach</div>
+  <div>
+    <h1>RecruiterConnect Dashboard</h1>
+    <div class="muted">US C2C Filtering · AI Resume Customizer · Gmail Outreach &amp; Reply Sync</div>
+  </div>
+  <div class="header-links">
+    <a class="btn-link" href="/api/analytics/report" target="_blank">Analytics Report</a>
+    <a class="btn-link" href="/docs" target="_blank">Swagger API Docs</a>
+  </div>
 </header>
+
 <main>
   <section class="grid">
     <div class="card"><div class="muted">Saved posts</div><div class="number" id="total">0</div></div>
     <div class="card"><div class="muted">Matching posts</div><div class="number" id="matching">0</div></div>
     <div class="card"><div class="muted">Posts with email</div><div class="number" id="emails">0</div></div>
+    <div class="card"><div class="muted">Emails sent</div><div class="number" id="sentCount">0</div></div>
+    <div class="card"><div class="muted">Replies (rate)</div><div class="number" id="replyCount">0</div></div>
+    <div class="card"><div class="muted">Eligible follow-ups</div><div class="number" id="followupEligible">0</div></div>
   </section>
 
-  <h2>Add a post</h2>
-  <p class="muted">Paste a post you are permitted to use. This starter does not sign in to LinkedIn or collect posts automatically.</p>
-  <form id="postForm">
-    <label>Post URL<input name="post_url" type="url" placeholder="https://www.linkedin.com/posts/..." required></label>
-    <label>Post text<textarea name="post_text" minlength="10" required placeholder="Paste the public post text here..."></textarea></label>
-    <label>Posted date/time (ISO 8601)<input name="posted_at" type="datetime-local" required></label>
-    <label>Country<input name="country" value="US"></label>
-    <label>Recruiter name<input name="recruiter_name" placeholder="Optional"></label>
-    <label>Company<input name="company" placeholder="Optional"></label>
-    <label>Recruiter email<input name="recruiter_email" type="email" placeholder="Optional; can be detected from pasted text"></label>
-    <button type="submit">Save post</button><span class="status" id="formStatus"></span>
-  </form>
+  <section class="panel">
+    <div class="tabs">
+      <button type="button" class="secondary tab-btn active" onclick="showTab('single', this)">Add Post</button>
+      <button type="button" class="secondary tab-btn" onclick="showTab('csv', this)">Batch CSV Import</button>
+      <button type="button" class="secondary tab-btn" onclick="showTab('eval', this)">Filter Tester</button>
+      <button type="button" class="secondary tab-btn" onclick="showTab('candidates', this)">Candidates</button>
+    </div>
 
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-    <h2>Matching posts</h2>
-    <button class="secondary" onclick="loadData()">Refresh results</button>
+    <div id="tab-single">
+      <p class="muted">Paste a permitted public post. Email is auto-detected from text if left blank.</p>
+      <form id="postForm" class="stack">
+        <div class="row-2">
+          <label>Post URL<input name="post_url" type="url" placeholder="https://www.linkedin.com/posts/..." required></label>
+          <label>Posted date/time<input name="posted_at" type="datetime-local" required></label>
+        </div>
+        <label>Post text<textarea name="post_text" minlength="10" required placeholder="Paste the public post text here..."></textarea></label>
+        <div class="row-2">
+          <label>Country<input name="country" value="US"></label>
+          <label>Recruiter name<input name="recruiter_name" placeholder="Optional"></label>
+          <label>Company<input name="company" placeholder="Optional"></label>
+          <label>Recruiter email<input name="recruiter_email" type="email" placeholder="Optional"></label>
+        </div>
+        <div class="controls">
+          <button type="submit">Save post</button>
+          <span class="status" id="formStatus"></span>
+        </div>
+      </form>
+    </div>
+
+    <div id="tab-csv" class="hidden">
+      <p class="muted">Upload or paste CSV (supports post_url, post_text/job_description, posted_at/timestamp, country, recruiter_email).</p>
+      <form id="csvForm" class="stack">
+        <input id="csvFile" type="file" accept=".csv,text/csv">
+        <textarea id="csvText" placeholder="post_url,job_description,timestamp,country,recruiter_email&#10;https://example.com/1,Java Developer C2C in Dallas TX email hr@acme.com,2026-12-07T10:00:00Z,US,hr@acme.com"></textarea>
+        <div class="controls">
+          <label class="inline"><input type="checkbox" id="csvSkipRejected" checked> Skip posts rejected by strict filter</label>
+          <button type="button" class="secondary" onclick="loadSampleCsv()">Load Sample CSV</button>
+          <button type="submit">Import CSV</button>
+          <span class="status" id="csvStatus"></span>
+        </div>
+      </form>
+    </div>
+
+    <div id="tab-eval" class="hidden">
+      <p class="muted">Dry-run strict US, bench-spam, and role-domain checks without saving to Supabase.</p>
+      <form id="evalForm" class="stack">
+        <div class="row-2">
+          <label>Country<input id="evalCountry" value="US"></label>
+          <label>Post text<textarea id="evalText" placeholder="Paste post text to evaluate..."></textarea></label>
+        </div>
+        <div class="controls">
+          <button type="submit">Evaluate Filters</button>
+        </div>
+      </form>
+      <pre id="evalOutput" class="output hidden"></pre>
+    </div>
+
+    <div id="tab-candidates" class="hidden">
+      <p class="muted">Configure candidate profiles and target roles for filtering, resume tailoring, and outreach.</p>
+      <form id="candidateForm" class="stack">
+        <div class="row-2">
+          <label>Candidate ID<input name="candidate_id" placeholder="e.g. arjun_java_c2c" pattern="[a-zA-Z0-9_-]+" required></label>
+          <label>Full Name<input name="name" placeholder="e.g. Arjun Mehta" required></label>
+          <label>Email<input name="email" type="email" placeholder="candidate@example.com"></label>
+          <label>Phone<input name="phone" placeholder="(555) 234-5678"></label>
+        </div>
+        <div class="row-2">
+          <label>Primary Role<input name="primary_role" value="Java Developer" required></label>
+          <label>Search Roles (comma-separated)<input name="search_roles" value="Java Developer, Senior Java Developer, Spring Boot Developer"></label>
+          <label>Work Authorization<input name="work_auth" placeholder="USC / GC / H1B"></label>
+          <label>Experience<input name="experience" placeholder="8+ Years"></label>
+        </div>
+        <div class="row-2">
+          <label>Location<input name="location" value="United States"></label>
+          <label>Resume Template<select id="candTemplateSelect" name="resume_template"><option value="">None</option></select></label>
+        </div>
+        <div class="controls">
+          <button type="submit">Save Candidate</button>
+          <span class="status" id="candStatus"></span>
+        </div>
+      </form>
+      <div id="candidateList" class="muted" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <div class="controls">
+      <h2 style="margin:0">Matching posts</h2>
+      <select id="candidateSelect" onchange="loadData()">
+        <option value="">All / Default rules</option>
+      </select>
+      <label class="inline"><input type="checkbox" id="f24h" checked onchange="loadData()"> Last 24h</label>
+      <label class="inline"><input type="checkbox" id="fUs" checked onchange="loadData()"> US only</label>
+      <label class="inline"><input type="checkbox" id="fStrict" checked onchange="loadData()"> Strict filter</label>
+    </div>
+    <div class="controls">
+      <select id="templateSelect" title="Resume template for Tailoring">
+        <option value="">Auto / Candidate Template</option>
+      </select>
+      <label class="inline"><input type="checkbox" id="resumeDryRun" checked> Dry Run Resume (Local)</label>
+      <label class="inline"><input type="checkbox" id="testMode" checked> Safe Test Mode (Preview only)</label>
+      <button type="button" class="secondary" onclick="loadData()">Refresh results</button>
+    </div>
+  </section>
+
+  <div id="actionOutputWrap" class="panel hidden">
+    <div class="controls" style="justify-content:space-between">
+      <strong id="actionTitle">Action Output</strong>
+      <button type="button" class="secondary" onclick="document.getElementById('actionOutputWrap').classList.add('hidden')">Close</button>
+    </div>
+    <div id="actionLinks" style="margin:8px 0"></div>
+    <pre id="actionOutput" class="output"></pre>
   </div>
+
   <div id="posts"></div>
+
+  <section class="panel">
+    <div class="toolbar" style="margin:0 0 10px">
+      <h2 style="margin:0">Outreach &amp; Follow-Ups</h2>
+      <div class="controls">
+        <button type="button" class="secondary" onclick="syncReplies()">Sync Gmail Replies</button>
+        <button type="button" onclick="runFollowups()">Run Follow-Ups (7+ days)</button>
+      </div>
+    </div>
+    <div id="outreachStatus" class="status"></div>
+    <table>
+      <thead>
+        <tr><th>Recruiter</th><th>Candidate</th><th>Role</th><th>Status</th><th>Follow-ups</th><th>Replied</th><th>Timestamp</th></tr>
+      </thead>
+      <tbody id="historyRows"></tbody>
+    </table>
+  </section>
 </main>
+
 <script>
-async function loadData() {
-  const [s, p] = await Promise.all([
-    fetch('/api/stats').then(r => r.json()),
-    fetch('/api/posts?last_24_hours=true&us_only=true').then(r => r.json())
-  ]);
-  document.getElementById('total').textContent = s.total_saved_posts;
-  document.getElementById('matching').textContent = s.posts_matching_filters;
-  document.getElementById('emails').textContent = s.posts_with_email;
-  const host = document.getElementById('posts');
-  host.innerHTML = '';
-  if (!p.items.length) {
-    host.textContent = 'No matching posts yet. Add a post above to test the filters.';
-    return;
-  }
-  p.items.forEach(item => {
-    const el = document.createElement('article');
-    el.className = 'post';
-    const title = document.createElement('strong');
-    title.textContent = `${item.recruiter_name || 'Recruiter not specified'} · ${item.company || 'Company not specified'}`;
-    const desc = document.createElement('p');
-    desc.textContent = item.post_text;
-    const link = document.createElement('a');
-    link.href = item.post_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = 'Open original post';
-    const meta = document.createElement('p');
-    meta.className = 'muted';
-    meta.textContent = `Posted: ${new Date(item.posted_at).toLocaleString()} · Email: ${item.recruiter_email || 'Not found'}`;
-    el.append(title, meta, desc, link);
-    item.matched_keywords.forEach(k => {
-      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = k; el.append(tag);
+let lastTailoredAttachment = null;
+
+function setStatus(id, text, isError = false) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.toggle('error', isError);
+}
+
+function setDefaultPostedAt() {
+  const input = document.querySelector('#postForm input[name="posted_at"]');
+  if (!input) return;
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  input.value = now.toISOString().slice(0, 16);
+}
+
+function showTab(name, btn) {
+  ['single', 'csv', 'eval', 'candidates'].forEach(id => {
+    document.getElementById('tab-' + id).classList.toggle('hidden', id !== name);
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function loadSampleCsv() {
+  const nowIso = new Date().toISOString();
+  const sample = [
+    'post_url,job_description,timestamp,country,recruiter_name,company,recruiter_email',
+    `https://www.linkedin.com/posts/demo-java-c2c-dallas,"Looking for Senior Java Developer (C2C) in Dallas, TX. Must have Spring Boot, Microservices, Kafka, AWS, and PostgreSQL. Send resume to talent@acmetech.com",${nowIso},US,Sarah Jenkins,Acme Tech Staffing,talent@acmetech.com`,
+    `https://www.linkedin.com/posts/demo-java-fullstack-remote,"Urgent W2/C2C Java Full Stack Developer - Remote US. Experience with Java 17, Spring Boot, React, Docker, Kubernetes. Email hiring@cloudbridge.io",${nowIso},US,Mike Ross,CloudBridge Recruiting,hiring@cloudbridge.io`,
+    `https://www.linkedin.com/posts/demo-bench-spam,"Bench sales hotlist: available consultants on my bench for Java and QA roles",${nowIso},US,Bench Marketer,Staffing Co,bench@spam.com`,
+  ].join('\n');
+  document.getElementById('csvText').value = sample;
+  setStatus('csvStatus', 'Loaded 3 sample rows (2 matching US Java roles + 1 bench-spam test row).');
+}
+
+async function loadTemplates() {
+  const res = await fetch('/api/resumes/templates');
+  if (!res.ok) return;
+  const data = await res.json();
+  const items = data.items || [];
+  ['templateSelect', 'candTemplateSelect'].forEach((id, idx) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = idx === 0
+      ? '<option value="">Auto / Candidate Template</option>'
+      : '<option value="">None</option>';
+    items.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.relative_path;
+      opt.textContent = t.filename;
+      sel.appendChild(opt);
     });
-    host.append(el);
+    if (prev) sel.value = prev;
+    else if (items.length) sel.value = items[0].relative_path;
   });
 }
+
+function showActionResult(title, payload, links = []) {
+  document.getElementById('actionTitle').textContent = title;
+  const linksEl = document.getElementById('actionLinks');
+  linksEl.innerHTML = '';
+  links.forEach(({ label, href }) => {
+    const a = document.createElement('a');
+    a.href = href; a.target = '_blank'; a.textContent = label;
+    a.style.marginRight = '14px';
+    linksEl.appendChild(a);
+  });
+  document.getElementById('actionOutput').textContent =
+    typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+  document.getElementById('actionOutputWrap').classList.remove('hidden');
+}
+
+async function loadCandidates() {
+  const res = await fetch('/api/candidates');
+  if (!res.ok) return;
+  const data = await res.json();
+  const items = data.items || [];
+  const sel = document.getElementById('candidateSelect');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">All / Default rules</option>';
+  items.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.candidate_id;
+    opt.textContent = `${c.name} (${c.roles?.primary_role || 'Role'})`;
+    sel.appendChild(opt);
+  });
+  if (current) sel.value = current;
+  else {
+    const custom = items.find(c => !c.is_default);
+    if (custom) sel.value = custom.candidate_id;
+  }
+
+  const listEl = document.getElementById('candidateList');
+  if (listEl) {
+    listEl.innerHTML = '';
+    items.forEach(c => {
+      const row = document.createElement('div');
+      row.style.margin = '6px 0';
+      const strong = document.createElement('strong');
+      strong.textContent = c.name || '';
+      const idBadge = document.createElement('span');
+      idBadge.className = 'badge';
+      idBadge.textContent = c.candidate_id || '';
+      const meta = document.createTextNode(` · ${c.roles?.primary_role || ''} · ${c.location || ''}`);
+      row.append(strong, ' ', idBadge, meta);
+      if (c.is_default) {
+        const defBadge = document.createElement('span');
+        defBadge.className = 'badge';
+        defBadge.textContent = 'built-in';
+        row.append(' ', defBadge);
+      }
+      listEl.appendChild(row);
+    });
+  }
+}
+
+async function loadData() {
+  const cid = document.getElementById('candidateSelect').value;
+  const f24 = document.getElementById('f24h').checked;
+  const fUs = document.getElementById('fUs').checked;
+  const fStrict = document.getElementById('fStrict').checked;
+
+  const qs = new URLSearchParams({
+    last_24_hours: f24,
+    us_only: fUs,
+    strict_filter: fStrict,
+  });
+  if (cid) qs.set('candidate_id', cid);
+
+  const [s, p, h] = await Promise.all([
+    fetch('/api/stats').then(r => r.json()),
+    fetch('/api/posts?' + qs.toString()).then(r => r.json()),
+    fetch('/api/outreach/history?limit=25').then(r => r.json()),
+  ]);
+
+  document.getElementById('total').textContent = s.total_saved_posts ?? 0;
+  document.getElementById('matching').textContent = s.posts_matching_filters ?? 0;
+  document.getElementById('emails').textContent = s.posts_with_email ?? 0;
+  document.getElementById('sentCount').textContent = s.emails_sent ?? 0;
+  document.getElementById('replyCount').textContent = `${s.replies_received ?? 0} (${s.reply_rate_pct ?? 0}%)`;
+  document.getElementById('followupEligible').textContent = s.eligible_followups ?? 0;
+
+  const host = document.getElementById('posts');
+  host.innerHTML = '';
+  if (!p.items || !p.items.length) {
+    host.textContent = 'No matching posts for the active filters.';
+  } else {
+    p.items.forEach(item => {
+      const el = document.createElement('article');
+      el.className = 'post';
+
+      const title = document.createElement('strong');
+      title.textContent = `${item.recruiter_name || 'Recruiter not specified'} · ${item.company || 'Company not specified'}`;
+
+      const meta = document.createElement('p');
+      meta.className = 'muted';
+      meta.textContent = `Posted: ${new Date(item.posted_at || item.created_at).toLocaleString()} · Country: ${item.country || 'N/A'} · Email: ${item.recruiter_email || 'Not found'}`;
+
+      const desc = document.createElement('p');
+      desc.textContent = item.post_text;
+
+      const link = document.createElement('a');
+      link.href = item.post_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.textContent = 'Open original post';
+
+      const tagsWrap = document.createElement('div');
+      (item.matched_keywords || []).forEach(k => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = k;
+        tagsWrap.appendChild(tag);
+      });
+
+      const actions = document.createElement('div');
+      actions.className = 'post-actions';
+
+      const tailorBtn = document.createElement('button');
+      tailorBtn.type = 'button';
+      tailorBtn.className = 'secondary';
+      tailorBtn.textContent = 'Tailor Resume';
+      tailorBtn.onclick = () => customizeForPost(item);
+
+      const sendBtn = document.createElement('button');
+      sendBtn.type = 'button';
+      sendBtn.textContent = 'Preview / Send Outreach';
+      sendBtn.onclick = () => outreachForPost(item);
+
+      actions.append(tailorBtn, sendBtn);
+      el.append(title, meta, desc, link, tagsWrap, actions);
+      host.appendChild(el);
+    });
+  }
+
+  const tbody = document.getElementById('historyRows');
+  tbody.innerHTML = '';
+  if (!h.items || !h.items.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 7; td.className = 'muted';
+    td.textContent = 'No outreach records logged yet.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  } else {
+    h.items.forEach(row => {
+      const tr = document.createElement('tr');
+      [
+        row.recruiter_email,
+        row.candidate,
+        row.role,
+        row.email_sent_status,
+        row.followup_count,
+        row.replied ? 'Yes' : 'No',
+        row.timestamp,
+      ].forEach(val => {
+        const td = document.createElement('td');
+        td.textContent = String(val ?? '');
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+}
+
+async function customizeForPost(item) {
+  const tpl = document.getElementById('templateSelect').value || null;
+  const dryRun = document.getElementById('resumeDryRun').checked;
+  const res = await fetch('/api/resumes/customize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      candidate_id: document.getElementById('candidateSelect').value || null,
+      post_id: item.id,
+      template_path: tpl,
+      dry_run: dryRun,
+      compile_pdf: true,
+    }),
+  });
+  const data = await res.json();
+  const links = [];
+  if (data.docx_download_url) links.push({ label: 'Download DOCX', href: data.docx_download_url });
+  if (data.pdf_download_url) links.push({ label: 'Download PDF', href: data.pdf_download_url });
+  if (res.ok) {
+    const file = data.pdf_filename || data.docx_filename;
+    if (file) lastTailoredAttachment = 'scratch/' + file;
+  }
+  showActionResult(res.ok ? 'Resume Customized' : 'Resume Customizer Error', data, links);
+}
+
+async function outreachForPost(item) {
+  const email = item.recruiter_email || prompt('No email detected. Enter recruiter email:');
+  if (!email) return;
+  const testMode = document.getElementById('testMode').checked;
+  const res = await fetch('/api/outreach/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      recruiter_email: email,
+      recruiter_name: item.recruiter_name || '',
+      post_id: item.id,
+      candidate_id: document.getElementById('candidateSelect').value || null,
+      attachment_path: lastTailoredAttachment,
+      test_mode: testMode,
+    }),
+  });
+  const data = await res.json();
+  showActionResult(testMode ? 'Outreach Preview (Test Mode)' : 'Outreach Dispatch Result', data);
+  if (res.ok && !testMode) loadData();
+}
+
+async function syncReplies() {
+  const res = await fetch('/api/outreach/sync-replies', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  const data = await res.json();
+  document.getElementById('outreachStatus').textContent = res.ok
+    ? `Synced IMAP: ${data.records_marked_replied} marked replied.`
+    : (data.detail || 'Sync failed');
+  showActionResult('IMAP Reply Sync', data);
+  if (res.ok) loadData();
+}
+
+async function runFollowups() {
+  const testMode = document.getElementById('testMode').checked;
+  const res = await fetch('/api/outreach/followups/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      days_since_sent: 7,
+      candidate_id: document.getElementById('candidateSelect').value || null,
+      test_mode: testMode,
+    }),
+  });
+  const data = await res.json();
+  showActionResult(testMode ? 'Follow-Ups Preview (Test Mode)' : 'Follow-Ups Dispatched', data);
+  if (res.ok && !testMode) loadData();
+}
+
 document.getElementById('postForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const date = new Date(f.get('posted_at'));
   const payload = Object.fromEntries(f.entries());
-  payload.posted_at = date.toISOString();
+  payload.posted_at = new Date(f.get('posted_at')).toISOString();
   const res = await fetch('/api/posts', {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
   });
   const data = await res.json();
-  const status = document.getElementById('formStatus');
-  status.textContent = res.ok ? `Saved. Detected email: ${data.detected_email || 'none'}` : (data.detail || 'Could not save post');
-  if (res.ok) { e.target.reset(); e.target.country.value = 'US'; loadData(); }
+  setStatus(
+    'formStatus',
+    res.ok ? `Saved. Detected email: ${data.detected_email || 'none'}` : (data.detail || 'Could not save post'),
+    !res.ok
+  );
+  if (res.ok) { e.target.reset(); e.target.country.value = 'US'; setDefaultPostedAt(); loadData(); }
 });
-loadData();
+
+document.getElementById('csvFile').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (file) document.getElementById('csvText').value = await file.text();
+});
+
+document.getElementById('csvForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const res = await fetch('/api/posts/import-csv', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      csv_text: document.getElementById('csvText').value,
+      candidate_id: document.getElementById('candidateSelect').value || null,
+      strict_filter: true,
+      skip_rejected: document.getElementById('csvSkipRejected').checked,
+    }),
+  });
+  const data = await res.json();
+  document.getElementById('csvStatus').textContent = res.ok
+    ? `Inserted: ${data.inserted}, Duplicates: ${data.duplicates}, Skipped: ${data.skipped_by_filter}`
+    : (data.detail || 'Import failed');
+  showActionResult('CSV Import Summary', data);
+  if (res.ok) loadData();
+});
+
+document.getElementById('evalForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const res = await fetch('/api/posts/evaluate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      country: document.getElementById('evalCountry').value,
+      post_text: document.getElementById('evalText').value,
+      candidate_id: document.getElementById('candidateSelect').value || null,
+      strict_filter: true,
+    }),
+  });
+  const data = await res.json();
+  const out = document.getElementById('evalOutput');
+  out.textContent = JSON.stringify(data, null, 2);
+  out.classList.remove('hidden');
+});
+
+document.getElementById('candidateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const tpl = f.get('resume_template');
+  const payload = {
+    candidate_id: f.get('candidate_id').trim(),
+    name: f.get('name').trim(),
+    email: f.get('email').trim(),
+    phone: f.get('phone').trim(),
+    location: f.get('location').trim() || 'United States',
+    work_auth: f.get('work_auth').trim(),
+    experience: f.get('experience').trim(),
+    resume_candidates: tpl ? [tpl] : [],
+    roles: {
+      primary_role: f.get('primary_role').trim(),
+      search_roles: f.get('search_roles').split(',').map(s => s.trim()).filter(Boolean),
+      exclusion_keywords: ['hotlist', 'available consultants', 'on my bench', 'marketing my consultant'],
+    },
+  };
+  const res = await fetch('/api/candidates', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  setStatus('candStatus', res.ok ? `Saved ${data.candidate?.name}.` : (data.detail || 'Save failed'), !res.ok);
+  if (res.ok) { await loadCandidates(); loadData(); }
+});
+
+setDefaultPostedAt();
+Promise.all([loadCandidates(), loadTemplates()]).then(loadData);
 </script>
 </body>
 </html>
