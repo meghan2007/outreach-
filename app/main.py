@@ -356,6 +356,12 @@ def customize_resume_endpoint(payload: CustomizeResumeIn):
     cand = _candidate_or_404(payload.candidate_id)
     cand_name = (cand.get("name") or payload.candidate_id) if cand else "Candidate"
     tpl = payload.template_path or ((cand.get("resume_candidates") or [None])[0] if cand else None)
+    if not tpl and CLIENTS_DIR.exists():
+        first_tpl = next(
+            (f"clients/{p.name}" for p in sorted(CLIENTS_DIR.iterdir()) if p.is_file() and p.suffix.lower() in {".docx", ".pdf"}),
+            None,
+        )
+        tpl = first_tpl
     if not tpl:
         raise HTTPException(status_code=400, detail="Provide template_path or configure resume_candidates for the selected candidate.")
 

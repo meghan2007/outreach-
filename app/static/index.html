@@ -317,14 +317,21 @@ function showActionResult(title, payload, links = []) {
   linksEl.innerHTML = '';
   links.forEach(({ label, href, download }) => {
     const a = document.createElement('a');
-    a.href = href; a.target = '_blank'; a.textContent = label;
-    if (download) a.download = download;
+    a.href = href; a.textContent = label;
+    if (download) {
+      a.download = download;
+    } else {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
     a.style.marginRight = '14px';
     linksEl.appendChild(a);
   });
   document.getElementById('actionOutput').textContent =
     typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-  document.getElementById('actionOutputWrap').classList.remove('hidden');
+  const wrap = document.getElementById('actionOutputWrap');
+  wrap.classList.remove('hidden');
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 async function loadCandidates() {
@@ -435,19 +442,23 @@ async function loadData() {
       const actions = document.createElement('div');
       actions.className = 'post-actions';
 
+      const cardResult = document.createElement('div');
+      cardResult.className = 'hidden';
+      cardResult.style.marginTop = '10px';
+
       const tailorBtn = document.createElement('button');
       tailorBtn.type = 'button';
       tailorBtn.className = 'secondary';
       tailorBtn.textContent = 'Tailor Resume';
-      tailorBtn.onclick = () => customizeForPost(item);
+      tailorBtn.onclick = () => customizeForPost(item, tailorBtn, cardResult);
 
       const sendBtn = document.createElement('button');
       sendBtn.type = 'button';
       sendBtn.textContent = 'Preview / Send Outreach';
-      sendBtn.onclick = () => outreachForPost(item);
+      sendBtn.onclick = () => outreachForPost(item, sendBtn, cardResult);
 
       actions.append(tailorBtn, sendBtn);
-      el.append(title, meta, desc, link, tagsWrap, actions);
+      el.append(title, meta, desc, link, tagsWrap, actions, cardResult);
       host.appendChild(el);
     });
   }
@@ -482,74 +493,128 @@ async function loadData() {
   }
 }
 
-async function customizeForPost(item) {
-  const tpl = document.getElementById('templateSelect').value || null;
-  const dryRun = document.getElementById('resumeDryRun').checked;
-  const res = await fetch('/api/resumes/customize', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      candidate_id: document.getElementById('candidateSelect').value || null,
-      post_id: item.id,
-      template_path: tpl,
-      dry_run: dryRun,
-      compile_pdf: true,
-    }),
-  });
-  const data = await res.json();
-  const links = [];
-  if (data.docx_base64 && data.docx_filename) {
-    links.push({
-      label: 'Download DOCX',
-      href: base64ToBlobUrl(data.docx_base64, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
-      download: data.docx_filename,
+function renderCardResult(cardResult, title, payload, links = []) {
+  if (!cardResult) return;
+  cardResult.innerHTML = '';
+  const heading = document.createElement('div');
+  heading.className = 'status';
+  heading.style.marginBottom = '6px';
+  heading.textContent = title;
+  cardResult.appendChild(heading);
+  if (links.length) {
+    const linkBar = document.createElement('div');
+    linkBar.style.marginBottom = '6px';
+    links.forEach(({ label, href, download }) => {
+      const a = document.createElement('a');
+      a.href = href; a.textContent = label;
+      if (download) a.download = download;
+      else { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      a.style.marginRight = '14px';
+      linkBar.appendChild(a);
     });
-  } else if (data.docx_download_url) {
-    links.push({ label: 'Download DOCX', href: data.docx_download_url, download: data.docx_filename || 'resume.docx' });
+    cardResult.appendChild(linkBar);
   }
-  if (data.pdf_base64 && data.pdf_filename) {
-    links.push({
-      label: 'Download PDF',
-      href: base64ToBlobUrl(data.pdf_base64, 'application/pdf'),
-      download: data.pdf_filename,
-    });
-  } else if (data.pdf_download_url) {
-    links.push({ label: 'Download PDF', href: data.pdf_download_url, download: data.pdf_filename || 'resume.pdf' });
-  }
-  if (res.ok) {
-    const usePdf = Boolean(data.pdf_base64 && data.pdf_filename);
-    const attName = usePdf ? data.pdf_filename : data.docx_filename;
-    const attB64 = usePdf ? data.pdf_base64 : data.docx_base64;
-    if (attName && attB64) {
-      lastTailoredAttachment = { filename: attName, base64: attB64 };
-    }
-  }
-  const displayData = { ...data };
-  delete displayData.docx_base64;
-  delete displayData.pdf_base64;
-  showActionResult(res.ok ? 'Resume Customized' : 'Resume Customizer Error', displayData, links);
+  const pre = document.createElement('pre');
+  pre.className = 'output';
+  pre.textContent = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+  cardResult.appendChild(pre);
+  cardResult.classList.remove('hidden');
 }
 
-async function outreachForPost(item) {
+async function customizeForPost(item, btn, cardResult) {
+  const tpl = document.getElementById('templateSelect').value || null;
+  const dryRun = document.getElementById('resumeDryRun').checked;
+  const origLabel = btn ? btn.textContent : 'Tailor Resume';
+  if (btn) { btn.disabled = true; btn.textContent = 'Tailoring...'; }
+  try {
+    const res = await fetch('/api/resumes/customize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        candidate_id: document.getElementById('candidateSelect').value || null,
+        post_id: item.id,
+        template_path: tpl,
+        dry_run: dryRun,
+        compile_pdf: true,
+      }),
+    });
+    const rawText = await res.text();
+    let data;
+    try { data = JSON.parse(rawText); } catch { data = { error: rawText }; }
+    const links = [];
+    if (data.docx_base64 && data.docx_filename) {
+      links.push({
+        label: 'Download DOCX',
+        href: base64ToBlobUrl(data.docx_base64, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        download: data.docx_filename,
+      });
+    } else if (data.docx_download_url) {
+      links.push({ label: 'Download DOCX', href: data.docx_download_url, download: data.docx_filename || 'resume.docx' });
+    }
+    if (data.pdf_base64 && data.pdf_filename) {
+      links.push({
+        label: 'Download PDF',
+        href: base64ToBlobUrl(data.pdf_base64, 'application/pdf'),
+        download: data.pdf_filename,
+      });
+    } else if (data.pdf_download_url) {
+      links.push({ label: 'Download PDF', href: data.pdf_download_url, download: data.pdf_filename || 'resume.pdf' });
+    }
+    if (res.ok) {
+      const usePdf = Boolean(data.pdf_base64 && data.pdf_filename);
+      const attName = usePdf ? data.pdf_filename : data.docx_filename;
+      const attB64 = usePdf ? data.pdf_base64 : data.docx_base64;
+      if (attName && attB64) {
+        lastTailoredAttachment = { filename: attName, base64: attB64 };
+      }
+    }
+    const displayData = { ...data };
+    delete displayData.docx_base64;
+    delete displayData.pdf_base64;
+    const title = res.ok ? 'Resume Customized' : 'Resume Customizer Error';
+    renderCardResult(cardResult, title, displayData, links);
+    showActionResult(title, displayData, links);
+  } catch (err) {
+    renderCardResult(cardResult, 'Resume Customizer Error', String(err));
+    showActionResult('Resume Customizer Error', String(err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origLabel; }
+  }
+}
+
+async function outreachForPost(item, btn, cardResult) {
   const email = item.recruiter_email || prompt('No email detected. Enter recruiter email:');
   if (!email) return;
   const testMode = document.getElementById('testMode').checked;
-  const res = await fetch('/api/outreach/send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      recruiter_email: email,
-      recruiter_name: item.recruiter_name || '',
-      post_id: item.id,
-      candidate_id: document.getElementById('candidateSelect').value || null,
-      attachment_base64: lastTailoredAttachment?.base64 || null,
-      attachment_filename: lastTailoredAttachment?.filename || null,
-      test_mode: testMode,
-    }),
-  });
-  const data = await res.json();
-  showActionResult(testMode ? 'Outreach Preview (Test Mode)' : 'Outreach Dispatch Result', data);
-  if (res.ok && !testMode) loadData();
+  const origLabel = btn ? btn.textContent : 'Preview / Send Outreach';
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing...'; }
+  try {
+    const res = await fetch('/api/outreach/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recruiter_email: email,
+        recruiter_name: item.recruiter_name || '',
+        post_id: item.id,
+        candidate_id: document.getElementById('candidateSelect').value || null,
+        attachment_base64: lastTailoredAttachment?.base64 || null,
+        attachment_filename: lastTailoredAttachment?.filename || null,
+        test_mode: testMode,
+      }),
+    });
+    const rawText = await res.text();
+    let data;
+    try { data = JSON.parse(rawText); } catch { data = { error: rawText }; }
+    const title = testMode ? 'Outreach Preview (Test Mode)' : 'Outreach Dispatch Result';
+    renderCardResult(cardResult, title, data);
+    showActionResult(title, data);
+    if (res.ok && !testMode) loadData();
+  } catch (err) {
+    renderCardResult(cardResult, 'Outreach Error', String(err));
+    showActionResult('Outreach Error', String(err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origLabel; }
+  }
 }
 
 async function syncReplies() {
