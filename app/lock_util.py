@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -13,7 +14,12 @@ else:
     import fcntl
 
 BASE_DIR = Path(__file__).resolve().parent
-SCRATCH_DIR = BASE_DIR.parent / "scratch"
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+SCRATCH_DIR = (
+    Path(tempfile.gettempdir()) / "recruiter_outreach_scratch"
+    if IS_VERCEL
+    else BASE_DIR.parent / "scratch"
+)
 LOCK_FILE_PATH = SCRATCH_DIR / ".word_com.lock"
 
 _THREAD_LOCK = threading.Lock()

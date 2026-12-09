@@ -8,10 +8,11 @@ from typing import Any
 from supabase import Client
 
 from app.followup_sender import find_eligible_followups
+from app.lock_util import SCRATCH_DIR
 from app.outreach_history import list_outreach_history
 
 BASE_DIR = Path(__file__).resolve().parent
-REPORT_PATH = BASE_DIR.parent / "scratch" / "analytics_report.html"
+REPORT_PATH = SCRATCH_DIR / "analytics_report.html"
 
 
 def compute_outreach_analytics(

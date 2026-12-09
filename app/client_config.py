@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +10,13 @@ from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
 CLIENTS_DIR = BASE_DIR.parent / "clients"
-CANDIDATES_STORE_PATH = CLIENTS_DIR / "candidates.json"
+BUNDLED_CANDIDATES_PATH = CLIENTS_DIR / "candidates.json"
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+CANDIDATES_STORE_PATH = (
+    Path(tempfile.gettempdir()) / "recruiter_outreach_data" / "candidates.json"
+    if IS_VERCEL
+    else BUNDLED_CANDIDATES_PATH
+)
 
 DEFAULT_CANDIDATE_ROLES: dict[str, dict[str, Any]] = {
     "java_c2c_default": {
@@ -70,18 +78,24 @@ class CandidateProfileIn(BaseModel):
     roles: CandidateRoleConfig
 
 
-def _load_stored_candidates() -> dict[str, dict[str, Any]]:
-    if not CANDIDATES_STORE_PATH.exists():
+def _read_json_dict(path: Path) -> dict[str, dict[str, Any]]:
+    if not path.exists():
         return {}
     try:
-        data = json.loads(CANDIDATES_STORE_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
 
 
+def _load_stored_candidates() -> dict[str, dict[str, Any]]:
+    merged = _read_json_dict(BUNDLED_CANDIDATES_PATH) if CANDIDATES_STORE_PATH != BUNDLED_CANDIDATES_PATH else {}
+    merged.update(_read_json_dict(CANDIDATES_STORE_PATH))
+    return merged
+
+
 def _save_stored_candidates(data: dict[str, dict[str, Any]]) -> None:
-    CLIENTS_DIR.mkdir(parents=True, exist_ok=True)
+    CANDIDATES_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
     CANDIDATES_STORE_PATH.write_text(
         json.dumps(data, indent=2),
         encoding="utf-8",

@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import csv
+import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from supabase import Client
 
-CSV_HISTORY_PATH = Path(__file__).resolve().parent.parent / "email_sent_history.csv"
+IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+CSV_HISTORY_PATH = (
+    Path(tempfile.gettempdir()) / "recruiter_outreach_data" / "email_sent_history.csv"
+    if IS_VERCEL
+    else Path(__file__).resolve().parent.parent / "email_sent_history.csv"
+)
 
 HISTORY_FIELDS = [
     "recruiter_name", "recruiter_email", "role", "post_url", "candidate",
@@ -41,6 +48,7 @@ def _read_csv() -> list[dict[str, Any]]:
 
 
 def _write_csv(rows: list[dict[str, Any]]) -> None:
+    CSV_HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(CSV_HISTORY_PATH, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=HISTORY_FIELDS)
         writer.writeheader()

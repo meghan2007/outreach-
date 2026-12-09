@@ -382,6 +382,10 @@ async function loadData() {
     fetch('/api/outreach/history?limit=25').then(r => r.json()),
   ]);
 
+  const apiErr = s.detail || p.detail || h.detail;
+  if (apiErr) setStatus('outreachStatus', apiErr, true);
+  else setStatus('outreachStatus', '');
+
   document.getElementById('total').textContent = s.total_saved_posts ?? 0;
   document.getElementById('matching').textContent = s.posts_matching_filters ?? 0;
   document.getElementById('emails').textContent = s.posts_with_email ?? 0;

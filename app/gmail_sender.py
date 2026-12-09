@@ -12,6 +12,7 @@ from typing import Any
 
 from supabase import Client
 
+from app.lock_util import SCRATCH_DIR
 from app.outreach_history import has_sent_to_recruiter, record_outreach_event
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -96,10 +97,13 @@ def _resolve_attachment(attachment_path: str | None) -> Path | None:
     if not attachment_path:
         return None
     raw = Path(attachment_path)
-    target = (raw if raw.is_absolute() else PROJECT_ROOT / raw).resolve()
-    root = PROJECT_ROOT.resolve()
-    if root not in target.parents and target != root:
-        raise GmailSenderError("Attachment path must reside within the project workspace.")
+    if not raw.is_absolute() and raw.parts and raw.parts[0] == "scratch":
+        target = (SCRATCH_DIR / Path(*raw.parts[1:])).resolve()
+    else:
+        target = (raw if raw.is_absolute() else PROJECT_ROOT / raw).resolve()
+    allowed_roots = (PROJECT_ROOT.resolve(), SCRATCH_DIR.resolve())
+    if not any(r in target.parents or target == r for r in allowed_roots):
+        raise GmailSenderError("Attachment path must reside within the project workspace or scratch directory.")
     if not target.is_file():
         raise GmailSenderError(f"Attachment file not found: {attachment_path}")
     return target

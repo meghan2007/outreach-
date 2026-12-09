@@ -8,9 +8,10 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app import main
-from app.analytics import compute_outreach_analytics, render_dark_analytics_html
+from app import client_config, main
+from app.analytics import compute_outreach_analytics, export_analytics_report, render_dark_analytics_html
 from app.filters import detect_email, evaluate_post
+from app.gmail_sender import _resolve_attachment
 from app.outreach_history import record_outreach_event
 
 
@@ -155,6 +156,27 @@ class RecruiterConnectTests(unittest.TestCase):
         self.assertEqual(summary["replies_received"], 1)
         self.assertEqual(summary["reply_rate_pct"], 100.0)
         self.assertIn("Arjun Mehta", html_doc)
+
+    def test_vercel_temp_scratch_and_candidate_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_scratch = Path(tmpdir) / "scratch_tmp"
+            tmp_scratch.mkdir()
+            sample = tmp_scratch / "tailored.docx"
+            sample.write_bytes(b"docx-bytes")
+            with patch("app.gmail_sender.SCRATCH_DIR", tmp_scratch):
+                resolved = _resolve_attachment("scratch/tailored.docx")
+                self.assertEqual(resolved, sample.resolve())
+
+            tmp_report = tmp_scratch / "analytics_report.html"
+            with patch("app.analytics.REPORT_PATH", tmp_report):
+                summary = compute_outreach_analytics(2, 1, 1, db=None)
+                out = export_analytics_report(summary)
+                self.assertTrue(out.is_file())
+
+            tmp_cands = Path(tmpdir) / "candidates.json"
+            with patch.object(client_config, "CANDIDATES_STORE_PATH", tmp_cands):
+                cands = client_config.list_candidates()
+                self.assertIn("arjun_java_c2c", cands)
 
 
 if __name__ == "__main__":
