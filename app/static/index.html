@@ -304,13 +304,21 @@ async function loadTemplates() {
   });
 }
 
+function base64ToBlobUrl(b64, mimeType) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+}
+
 function showActionResult(title, payload, links = []) {
   document.getElementById('actionTitle').textContent = title;
   const linksEl = document.getElementById('actionLinks');
   linksEl.innerHTML = '';
-  links.forEach(({ label, href }) => {
+  links.forEach(({ label, href, download }) => {
     const a = document.createElement('a');
     a.href = href; a.target = '_blank'; a.textContent = label;
+    if (download) a.download = download;
     a.style.marginRight = '14px';
     linksEl.appendChild(a);
   });
@@ -490,13 +498,36 @@ async function customizeForPost(item) {
   });
   const data = await res.json();
   const links = [];
-  if (data.docx_download_url) links.push({ label: 'Download DOCX', href: data.docx_download_url });
-  if (data.pdf_download_url) links.push({ label: 'Download PDF', href: data.pdf_download_url });
-  if (res.ok) {
-    const file = data.pdf_filename || data.docx_filename;
-    if (file) lastTailoredAttachment = 'scratch/' + file;
+  if (data.docx_base64 && data.docx_filename) {
+    links.push({
+      label: 'Download DOCX',
+      href: base64ToBlobUrl(data.docx_base64, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+      download: data.docx_filename,
+    });
+  } else if (data.docx_download_url) {
+    links.push({ label: 'Download DOCX', href: data.docx_download_url, download: data.docx_filename || 'resume.docx' });
   }
-  showActionResult(res.ok ? 'Resume Customized' : 'Resume Customizer Error', data, links);
+  if (data.pdf_base64 && data.pdf_filename) {
+    links.push({
+      label: 'Download PDF',
+      href: base64ToBlobUrl(data.pdf_base64, 'application/pdf'),
+      download: data.pdf_filename,
+    });
+  } else if (data.pdf_download_url) {
+    links.push({ label: 'Download PDF', href: data.pdf_download_url, download: data.pdf_filename || 'resume.pdf' });
+  }
+  if (res.ok) {
+    const usePdf = Boolean(data.pdf_base64 && data.pdf_filename);
+    const attName = usePdf ? data.pdf_filename : data.docx_filename;
+    const attB64 = usePdf ? data.pdf_base64 : data.docx_base64;
+    if (attName && attB64) {
+      lastTailoredAttachment = { filename: attName, base64: attB64 };
+    }
+  }
+  const displayData = { ...data };
+  delete displayData.docx_base64;
+  delete displayData.pdf_base64;
+  showActionResult(res.ok ? 'Resume Customized' : 'Resume Customizer Error', displayData, links);
 }
 
 async function outreachForPost(item) {
@@ -511,7 +542,8 @@ async function outreachForPost(item) {
       recruiter_name: item.recruiter_name || '',
       post_id: item.id,
       candidate_id: document.getElementById('candidateSelect').value || null,
-      attachment_path: lastTailoredAttachment,
+      attachment_base64: lastTailoredAttachment?.base64 || null,
+      attachment_filename: lastTailoredAttachment?.filename || null,
       test_mode: testMode,
     }),
   });

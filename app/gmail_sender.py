@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import os
 import re
 import smtplib
@@ -119,6 +120,8 @@ def _compose_message(
     bcc_list: list[str] | None = None,
     attachment: Path | None = None,
     extra_headers: dict[str, str] | None = None,
+    attachment_bytes: bytes | None = None,
+    attachment_ext: str = ".pdf",
 ) -> tuple[EmailMessage, str, str | None]:
     msg = EmailMessage()
     message_id = make_msgid(domain="gmail.com")
@@ -133,11 +136,15 @@ def _compose_message(
     msg.set_content(body)
 
     attached_name = None
-    if attachment is not None:
+    raw_bytes = attachment.read_bytes() if attachment is not None else attachment_bytes
+    if raw_bytes is not None:
+        ext = (attachment.suffix.lower() if attachment is not None else attachment_ext.lower()) or ".pdf"
+        if not ext.startswith("."):
+            ext = f".{ext}"
         safe_cand = re.sub(r"[^A-Za-z0-9_-]+", "_", candidate_name or "Candidate").strip("_") or "Candidate"
-        attached_name = f"{safe_cand}_Resume_{int(time.time())}{attachment.suffix.lower() or '.pdf'}"
-        subtype = "pdf" if attachment.suffix.lower() == ".pdf" else "octet-stream"
-        msg.add_attachment(attachment.read_bytes(), maintype="application", subtype=subtype, filename=attached_name)
+        attached_name = f"{safe_cand}_Resume_{int(time.time())}{ext}"
+        subtype = "pdf" if ext == ".pdf" else "octet-stream"
+        msg.add_attachment(raw_bytes, maintype="application", subtype=subtype, filename=attached_name)
     return msg, message_id, attached_name
 
 
@@ -167,6 +174,8 @@ def dispatch_outreach(
     post_url: str = "",
     candidate: dict[str, Any] | None = None,
     attachment_path: str | None = None,
+    attachment_base64: str | None = None,
+    attachment_filename: str | None = None,
     cc_emails: list[str] | None = None,
     bcc_emails: list[str] | None = None,
     subject_override: str | None = None,
@@ -187,9 +196,21 @@ def dispatch_outreach(
 
     gmail_email = os.getenv("GMAIL_EMAIL", "").strip()
     gmail_password = os.getenv("GMAIL_APP_PASSWORD", "").strip()
+    att_bytes: bytes | None = None
+    att_ext = Path(attachment_filename).suffix.lower() if attachment_filename else ".pdf"
+    resolved_att: Path | None = None
+    if attachment_base64:
+        try:
+            att_bytes = base64.b64decode(attachment_base64)
+        except Exception as exc:
+            raise GmailSenderError(f"Invalid attachment_base64 payload: {exc}")
+    elif attachment_path:
+        resolved_att = _resolve_attachment(attachment_path)
+
     msg, message_id, attached_name = _compose_message(
         gmail_email or "preview@local", recruiter_email, subject, body, cand_name,
-        cc_clean, bcc_clean, _resolve_attachment(attachment_path),
+        cc_clean, bcc_clean, resolved_att,
+        attachment_bytes=att_bytes, attachment_ext=att_ext,
     )
 
     if test_mode:

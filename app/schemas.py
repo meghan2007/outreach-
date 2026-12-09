@@ -54,6 +54,8 @@ class OutreachSendIn(BaseModel):
     job_description: str = Field(default="", max_length=15000)
     candidate_id: str | None = None
     attachment_path: str | None = None
+    attachment_base64: str | None = None
+    attachment_filename: str | None = None
     cc_emails: list[str] = Field(default_factory=list)
     bcc_emails: list[str] = Field(default_factory=list)
     subject_override: str | None = None
@@ -72,6 +74,8 @@ class FollowupSendIn(BaseModel):
     exact_days_only: bool = False
     candidate_id: str | None = None
     attachment_path: str | None = None
+    attachment_base64: str | None = None
+    attachment_filename: str | None = None
     cc_emails: list[str] = Field(default_factory=list)
     bcc_emails: list[str] = Field(default_factory=list)
     use_ai: bool = True

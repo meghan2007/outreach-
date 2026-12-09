@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -272,35 +273,92 @@ def apply_tailored_content(doc: Document, structure: dict[str, list[ParagraphSlo
     return updated
 
 
-def compile_docx_to_pdf(docx_path: Path, pdf_path: Path) -> Path:
-    if os.name != "nt":
-        raise ResumeCustomizerError("Word COM PDF compilation is only supported on Windows.")
-    import pythoncom  # type: ignore
-    import win32com.client  # type: ignore
+def _pdf_safe_text(text: str) -> str:
+    replacements = {
+        "\u2022": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u00a0": " ",
+    }
+    for src, dst in replacements.items():
+        text = text.replace(src, dst)
+    return text.encode("latin-1", "replace").decode("latin-1")
 
-    with word_com_lock():
-        pythoncom.CoInitialize()
-        word = doc = None
-        try:
-            word = win32com.client.DispatchEx("Word.Application")
-            word.Visible, word.DisplayAlerts = False, 0
-            doc = word.Documents.Open(str(docx_path.resolve()), ReadOnly=True)
-            doc.SaveAs(str(pdf_path.resolve()), FileFormat=17)
-        finally:
-            if doc:
-                try:
-                    doc.Close(False)
-                except Exception:
-                    pass
-            if word:
-                try:
-                    word.Quit()
-                except Exception:
-                    pass
-            pythoncom.CoUninitialize()
+
+def _compile_docx_to_pdf_pure_python(docx_path: Path, pdf_path: Path) -> Path:
+    from fpdf import FPDF  # type: ignore
+
+    doc = Document(str(docx_path))
+    pdf = FPDF()
+    pdf.set_margins(14, 14, 14)
+    pdf.set_auto_page_break(auto=True, margin=14)
+    pdf.add_page()
+
+    section_headers = SUMMARY_HEADERS | EXPERIENCE_HEADERS | SKILLS_HEADERS | OTHER_HEADERS
+    for idx, para in enumerate(doc.paragraphs):
+        raw = para.text.strip()
+        if not raw:
+            pdf.ln(3)
+            continue
+        cleaned = _pdf_safe_text(raw)
+        norm = re.sub(r"\s+", " ", re.sub(r"[:\-–—_]+$", "", raw)).lower()
+        is_heading = norm in section_headers or (idx == 0 and len(raw) < 90)
+        pdf.set_font("Helvetica", "B" if is_heading else "", 12 if idx == 0 else (11 if is_heading else 10))
+        if is_heading and idx > 0:
+            pdf.ln(2)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(pdf.epw, 5.5, cleaned)
+
+    for table in doc.tables:
+        for row in table.rows:
+            line = " | ".join(c.text.strip() for c in row.cells if c.text.strip())
+            if line:
+                pdf.set_font("Helvetica", "", 10)
+                pdf.set_x(pdf.l_margin)
+                pdf.multi_cell(pdf.epw, 5.5, _pdf_safe_text(line))
+
+    pdf.output(str(pdf_path))
     if not pdf_path.exists():
-        raise ResumeCustomizerError("PDF compilation produced no output file.")
+        raise ResumeCustomizerError("Pure-Python PDF compilation produced no output file.")
     return pdf_path
+
+
+def compile_docx_to_pdf(docx_path: Path, pdf_path: Path) -> Path:
+    if os.name == "nt":
+        try:
+            import pythoncom  # type: ignore
+            import win32com.client  # type: ignore
+
+            with word_com_lock():
+                pythoncom.CoInitialize()
+                word = doc = None
+                try:
+                    word = win32com.client.DispatchEx("Word.Application")
+                    word.Visible, word.DisplayAlerts = False, 0
+                    doc = word.Documents.Open(str(docx_path.resolve()), ReadOnly=True)
+                    doc.SaveAs(str(pdf_path.resolve()), FileFormat=17)
+                finally:
+                    if doc:
+                        try:
+                            doc.Close(False)
+                        except Exception:
+                            pass
+                    if word:
+                        try:
+                            word.Quit()
+                        except Exception:
+                            pass
+                    pythoncom.CoUninitialize()
+            if pdf_path.exists():
+                return pdf_path
+        except Exception:
+            pass
+
+    return _compile_docx_to_pdf_pure_python(docx_path, pdf_path)
 
 
 def customize_resume(
@@ -338,8 +396,10 @@ def customize_resume(
         "template_used": str(resolved.relative_to(PROJECT_ROOT)),
         "docx_filename": working_docx.name,
         "docx_path": str(working_docx),
+        "docx_base64": base64.b64encode(working_docx.read_bytes()).decode("ascii"),
         "pdf_filename": pdf_path.name if pdf_path else None,
         "pdf_path": str(pdf_path) if pdf_path else None,
+        "pdf_base64": base64.b64encode(pdf_path.read_bytes()).decode("ascii") if pdf_path else None,
         "pdf_error": pdf_error,
         "sections_detected": {f"{k}_paragraphs": len(v) for k, v in texts.items()},
         "paragraphs_updated": updated_count,

@@ -13,6 +13,7 @@ from app.analytics import compute_outreach_analytics, export_analytics_report, r
 from app.filters import detect_email, evaluate_post
 from app.gmail_sender import _resolve_attachment
 from app.outreach_history import record_outreach_event
+from app.resume_customizer import _compile_docx_to_pdf_pure_python
 
 
 class RecruiterConnectTests(unittest.TestCase):
@@ -98,10 +99,35 @@ class RecruiterConnectTests(unittest.TestCase):
         data = resp.json()
         self.assertEqual(data["provider"], "dry_run")
         self.assertGreaterEqual(data["paragraphs_updated"], 1)
+        self.assertTrue(data["docx_base64"])
 
         dl = self.client.get(data["docx_download_url"])
         self.assertEqual(dl.status_code, 200)
         Path(data["docx_path"]).unlink(missing_ok=True)
+
+    def test_pure_python_pdf_fallback_and_base64_attachment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pdf_out = Path(tmpdir) / "fallback.pdf"
+            _compile_docx_to_pdf_pure_python(Path("clients/sample_java_resume.docx"), pdf_out)
+            self.assertTrue(pdf_out.is_file())
+            self.assertTrue(pdf_out.read_bytes().startswith(b"%PDF"))
+
+            import base64
+            b64_pdf = base64.b64encode(pdf_out.read_bytes()).decode("ascii")
+            resp = self.client.post(
+                "/api/outreach/send",
+                json={
+                    "recruiter_email": "hr@acme.com",
+                    "recruiter_name": "Sarah",
+                    "job_description": "Java Developer C2C with Kafka and AWS",
+                    "candidate_id": "arjun_java_c2c",
+                    "attachment_base64": b64_pdf,
+                    "attachment_filename": "Arjun_Resume.pdf",
+                    "test_mode": True,
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertTrue(resp.json()["attached_filename"].endswith(".pdf"))
 
     def test_outreach_preview_with_attachment(self) -> None:
         preview = self.client.post(

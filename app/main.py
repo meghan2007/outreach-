@@ -435,7 +435,8 @@ def send_outreach_endpoint(payload: OutreachSendIn):
     try:
         return dispatch_outreach(
             rec_email, payload.recruiter_name.strip(), role, jd, post_url=post_url, candidate=cand,
-            attachment_path=payload.attachment_path, cc_emails=payload.cc_emails, bcc_emails=payload.bcc_emails,
+            attachment_path=payload.attachment_path, attachment_base64=payload.attachment_base64,
+            attachment_filename=payload.attachment_filename, cc_emails=payload.cc_emails, bcc_emails=payload.bcc_emails,
             subject_override=payload.subject_override, body_override=payload.body_override,
             test_mode=payload.test_mode, delay_seconds=payload.delay_seconds, db=db,
         )
